@@ -1,0 +1,5 @@
+name: CraftwatchPlayerControl
+version: 1.0.0
+main: io.eaglercraft.craftwatch.CraftwatchPlayerControlPlugin
+api-version: '26.2'
+description: Local player data API for the private Craftwatch dashboard

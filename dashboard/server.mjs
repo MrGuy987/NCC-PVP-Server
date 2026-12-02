@@ -24,6 +24,29 @@ const sessionLifetimeMs = 12 * 60 * 60 * 1000;
 const sessions = new Map();
 let lastUsedTotpCounter = -1;
 const maximumLogBytes = 10 * 1024 * 1024;
+const commandSuggestions = [
+	"advancement", "attribute", "ban", "ban-ip", "banlist", "bossbar", "clear", "clone",
+	"damage", "data", "datapack", "defaultgamemode", "difficulty", "effect", "enchant",
+	"execute", "experience", "fill", "fillbiome", "forceload", "function", "gamemode",
+	"gamerule", "give", "help", "item", "jfr", "kick", "kill", "list", "locate", "loot",
+	"minecraft:help", "msg", "op", "pardon", "pardon-ip", "particle", "perf", "playsound",
+	"plugins", "publish", "reload", "save-all", "save-off", "save-on", "say", "schedule",
+	"scoreboard", "seed", "setblock", "setidletimeout", "setworldspawn", "spawnpoint",
+	"spectate", "spreadplayers", "stop", "stopsound", "summon", "tag", "team", "teammsg",
+	"teleport", "tell", "tellraw", "time", "title", "tm", "tp", "trigger", "version",
+	"weather", "whitelist", "worldborder", "xp"
+];
+const playerApiPort = Number.parseInt(process.env.DASHBOARD_PLAYER_API_PORT || "4174", 10);
+if (!Number.isInteger(playerApiPort) || playerApiPort < 1 || playerApiPort > 65535) {
+	throw new Error("DASHBOARD_PLAYER_API_PORT must be between 1 and 65535");
+}
+
+class PlayerApiError extends Error {
+	constructor(status, message) {
+		super(message);
+		this.status = status;
+	}
+}
 
 function decodeBase32(value) {
 	const normalized = value.toUpperCase().replace(/=+$/, "");
@@ -150,6 +173,39 @@ function readJsonBody(request) {
 	});
 }
 
+async function requestPlayerApi(path, method, body) {
+	let token;
+	try {
+		token = (await readFile(join(serverDirectory, "plugins", "CraftwatchPlayerControl", "dashboard-token"), "utf8")).trim();
+	} catch {
+		throw new PlayerApiError(503, "Player control plugin is not installed or enabled. Build it, copy it into server/plugins, and restart Paper.");
+	}
+	let response;
+	try {
+		response = await fetch(`http://127.0.0.1:${playerApiPort}/v1/players/${path}`, {
+			method,
+			headers: {
+				Authorization: `Bearer ${token}`,
+				...(body ? { "Content-Type": "application/json" } : {})
+			},
+			body: body ? JSON.stringify(body) : undefined,
+			signal: AbortSignal.timeout(6000)
+		});
+	} catch {
+		throw new PlayerApiError(503, "Player control plugin API is not reachable. Check its Paper startup log and local API port.");
+	}
+	let result;
+	try {
+		result = await response.json();
+	} catch {
+		throw new PlayerApiError(502, "Player control plugin returned an invalid response");
+	}
+	if (!response.ok) {
+		throw new PlayerApiError(response.status, result.error || `Player API request failed (${response.status})`);
+	}
+	return result;
+}
+
 function readVarInt(buffer, offset = 0) {
 	let value = 0;
 	let length = 0;
@@ -215,6 +271,119 @@ function readProperties(contents) {
 					: [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
 			})
 	);
+}
+
+function frameRconPacket(packetId, packetType, payload) {
+	const payloadBuffer = Buffer.from(payload, "utf8");
+	const packet = Buffer.alloc(4 + 4 + 4 + payloadBuffer.length + 2);
+	packet.writeInt32LE(packet.length - 4, 0);
+	packet.writeInt32LE(packetId, 4);
+	packet.writeInt32LE(packetType, 8);
+	payloadBuffer.copy(packet, 12);
+	return packet;
+}
+
+function readRconPacket(socket) {
+	return new Promise((resolvePacket, rejectPacket) => {
+		let received = Buffer.alloc(0);
+		const cleanup = () => {
+			socket.off("data", onData);
+			socket.off("error", onError);
+			socket.off("close", onClose);
+		};
+		const fail = error => {
+			cleanup();
+			rejectPacket(error);
+		};
+		const onError = error => fail(error);
+		const onClose = () => fail(new Error("Minecraft RCON connection closed unexpectedly"));
+		const onData = chunk => {
+			received = Buffer.concat([received, chunk]);
+			if (received.length > 1024 * 1024) {
+				fail(new Error("Minecraft RCON response was too large"));
+				return;
+			}
+			while (received.length >= 4) {
+				const packetLength = received.readInt32LE(0);
+				if (packetLength < 10 || packetLength > 1024 * 1024) {
+					fail(new Error("Invalid Minecraft RCON packet length"));
+					return;
+				}
+				if (received.length < packetLength + 4) return;
+				const packet = received.subarray(4, packetLength + 4);
+				if (packet[packet.length - 1] !== 0 || packet[packet.length - 2] !== 0) {
+					fail(new Error("Invalid Minecraft RCON packet terminator"));
+					return;
+				}
+				received = received.subarray(packetLength + 4);
+				cleanup();
+				resolvePacket({
+					id: packet.readInt32LE(0),
+					type: packet.readInt32LE(4),
+					payload: packet.toString("utf8", 8, packet.length - 2)
+				});
+				return;
+			}
+		};
+		socket.on("data", onData);
+		socket.once("error", onError);
+		socket.once("close", onClose);
+	});
+}
+
+async function getRconSettings() {
+	const properties = readProperties(await readFile(propertiesPath, "utf8"));
+	if (properties["enable-rcon"]?.toLowerCase() !== "true") {
+		throw new Error("RCON is disabled. Set enable-rcon=true in server.properties and restart Minecraft.");
+	}
+	const portNumber = Number.parseInt(process.env.MINECRAFT_RCON_PORT || properties["rcon.port"] || "25575", 10);
+	if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) {
+		throw new Error("rcon.port in server.properties is invalid");
+	}
+	const password = process.env.MINECRAFT_RCON_PASSWORD || properties["rcon.password"] || "";
+	if (!password) {
+		throw new Error("Set a strong rcon.password in server.properties and restart Minecraft.");
+	}
+	return {
+		host: process.env.MINECRAFT_RCON_HOST || "127.0.0.1",
+		port: portNumber,
+		password
+	};
+}
+
+async function executeMinecraftCommand(command) {
+	const settings = await getRconSettings();
+	return new Promise((resolveCommand, rejectCommand) => {
+		const socket = connect({ host: settings.host, port: settings.port });
+		let settled = false;
+		const fail = error => {
+			if (settled) return;
+			settled = true;
+			socket.destroy();
+			rejectCommand(error);
+		};
+		socket.setTimeout(5000, () => fail(new Error("Minecraft RCON connection timed out")));
+		socket.on("error", fail);
+		socket.on("connect", () => {
+			void (async () => {
+				const authenticationPromise = readRconPacket(socket);
+				socket.write(frameRconPacket(1, 3, settings.password));
+				const authentication = await authenticationPromise;
+				if (authentication.id !== 1 || authentication.type !== 2) {
+					throw new Error("Minecraft RCON authentication failed. Check rcon.password.");
+				}
+				const commandPromise = readRconPacket(socket);
+				socket.write(frameRconPacket(2, 2, command));
+				const result = await commandPromise;
+				if (result.id !== 2 || result.type !== 0) {
+					throw new Error("Minecraft RCON returned an unexpected command response");
+				}
+				settled = true;
+				socket.end();
+				resolveCommand(result.payload);
+			})().catch(fail);
+		});
+	});
 }
 
 async function getServerSettings() {
@@ -435,6 +604,100 @@ async function handleApi(request, response, url) {
 	}
 	if (url.pathname.startsWith("/api/auth/")) {
 		sendJson(response, 404, { error: "Not found" });
+		return;
+	}
+	if (url.pathname === "/api/player-control" || url.pathname.startsWith("/api/player-control/")) {
+		if (!getSession(request)) {
+			sendJson(response, 401, { error: "Sign in to access the dashboard" });
+			return;
+		}
+		const match = url.pathname.match(/^\/api\/player-control(?:\/([A-Za-z0-9_]{1,16})(?:\/(stats|items))?)?\/?$/);
+		if (!match) {
+			sendJson(response, 404, { error: "Not found" });
+			return;
+		}
+		const [, playerName, resource] = match;
+		const expectedMethod = !playerName ? "GET" : resource === "stats" ? "PATCH" : resource === "items" ? "PUT" : "GET";
+		if (request.method !== expectedMethod) {
+			sendJson(response, 405, { error: `${expectedMethod} requests are required` });
+			return;
+		}
+		try {
+			let body;
+			if (request.method !== "GET") {
+				if (!request.headers["content-type"]?.startsWith("application/json")) {
+					sendJson(response, 415, { error: "Player updates must use JSON" });
+					return;
+				}
+				body = await readJsonBody(request);
+				if (!body || typeof body !== "object" || Array.isArray(body)) {
+					sendJson(response, 400, { error: "Player update must be a JSON object" });
+					return;
+				}
+			}
+			const path = playerName ? `${encodeURIComponent(playerName)}${resource ? `/${resource}` : ""}` : "";
+			sendJson(response, 200, await requestPlayerApi(path, request.method, body));
+		} catch (error) {
+			const status = error instanceof PlayerApiError ? error.status
+				: error.message === "Request body is too large" ? 413
+					: error.message === "Request body must be valid JSON" ? 400
+						: 500;
+			sendJson(response, status, { error: error.message });
+		}
+		return;
+	}
+	if (url.pathname === "/api/commands/suggest") {
+		if (!getSession(request)) {
+			sendJson(response, 401, { error: "Sign in to access the dashboard" });
+			return;
+		}
+		if (request.method !== "GET") {
+			sendJson(response, 405, { error: "Only GET requests are supported" });
+			return;
+		}
+		const prefix = url.searchParams.get("prefix") || "";
+		if (prefix.length > 64 || /[\s\u0000-\u001f\u007f]/.test(prefix)) {
+			sendJson(response, 400, { error: "Command prefix must be a single word of at most 64 characters" });
+			return;
+		}
+		const normalizedPrefix = prefix.replace(/^\/+/, "").toLocaleLowerCase();
+		sendJson(response, 200, {
+			suggestions: commandSuggestions.filter(command => command.startsWith(normalizedPrefix)).slice(0, 20)
+		});
+		return;
+	}
+	if (url.pathname === "/api/command") {
+		if (!getSession(request)) {
+			sendJson(response, 401, { error: "Sign in to access the dashboard" });
+			return;
+		}
+		if (request.method !== "POST") {
+			sendJson(response, 405, { error: "Only POST requests are supported" });
+			return;
+		}
+		if (!request.headers["content-type"]?.startsWith("application/json")) {
+			sendJson(response, 415, { error: "Command requests must use JSON" });
+			return;
+		}
+		try {
+			const body = await readJsonBody(request);
+			if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.command !== "string") {
+				sendJson(response, 400, { error: "Command request must include a command string" });
+				return;
+			}
+			const command = body.command.trim().replace(/^\/+/, "");
+			if (!command || command.length > 1024 || Buffer.byteLength(command) > 1024 || /[\u0000-\u001f\u007f]/.test(command)) {
+				sendJson(response, 400, { error: "Command must be a single line of at most 1024 bytes" });
+				return;
+			}
+			const output = await executeMinecraftCommand(command);
+			sendJson(response, 200, { output });
+		} catch (error) {
+			const status = error.message === "Request body is too large" ? 413
+				: error.message === "Request body must be valid JSON" ? 400
+					: 502;
+			sendJson(response, status, { error: error.message });
+		}
 		return;
 	}
 	if (request.method !== "GET") {

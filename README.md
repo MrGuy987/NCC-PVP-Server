@@ -8,7 +8,7 @@ Run each of the following commands in a **separate terminal**:
 
 * **Main Server:**
   ```bash
-  cd /workspaces/eaglercraft-26.2/server && java -Xms1G -Xmx2G -jar paper.jar nogui
+  cd /workspaces/eaglercraft-26.2/server && java --add-modules=jdk.httpserver -Xms1G -Xmx2G -jar paper.jar nogui
   ```
 * **Limbo Server:**
   ```bash
@@ -293,7 +293,7 @@ You can modify the project, restart the server, test changes, and work on the co
 
 ### Private live server dashboard
 
-Run the read-only dashboard from the repository root:
+Run the dashboard from the repository root:
 
 ```bash
 export DASHBOARD_PASSWORD='choose-a-unique-password-of-at-least-12-characters'
@@ -303,9 +303,20 @@ node dashboard/server.mjs
 
 Store these values as Codespaces secrets instead of committing them. `DASHBOARD_PASSWORD` must be at least 12 characters; if it is omitted, the dashboard generates a password and prints it at startup. To enable authenticator-based two-factor authentication, generate a random Base32 secret (for example, `python3 -c 'import base64,secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().rstrip("="))'`), save it as the `DASHBOARD_TOTP_SECRET` Codespaces secret, and add the same secret to your authenticator app as a time-based one-time password. Without that setting, sign-in uses the password alone.
 
-In Codespaces, open the **Ports** tab, open port `4173`, and keep its visibility set to **Private**. Visit the forwarded URL and sign in. Sessions expire after 12 hours and are held in an HttpOnly cookie. The dashboard shows the live Minecraft status, player names derived from Paper's join/leave logs, and searchable recent server logs with severity and player-join filters; it refreshes every five seconds.
+In `server/server.properties`, enable RCON with `enable-rcon=true` and set `rcon.password` to a strong, unique password. The dashboard reads `rcon.port` from that file (default `25575`); `MINECRAFT_RCON_HOST` and `MINECRAFT_RCON_PORT` can override where the dashboard connects. Restart Minecraft after changing these settings. The dashboard connects to `127.0.0.1` by default; do not expose the RCON port publicly or forward it in Codespaces. Never commit the RCON password.
 
-The dashboard does not start, stop, or send commands to the Minecraft server. Keep its Codespaces port private and do not share the password or TOTP secret. Stop the dashboard with `Ctrl+C`.
+To view and edit online players' health, food, saturation, inventory, and ender chest, build and install the local Paper plugin:
+
+```bash
+mvn -f dashboard/player-control/pom.xml package
+cp dashboard/player-control/target/craftwatch-player-control-1.0.0.jar server/plugins/CraftwatchPlayerControl.jar
+```
+
+Restart the main Paper server with the command above to load the plugin. The `--add-modules=jdk.httpserver` flag is required for its local API. That API binds only to `127.0.0.1:4174`; do not forward that port. It creates a private API token in its plugin data folder for the dashboard to use. If you override `DASHBOARD_PLAYER_API_PORT`, set the same value for both Paper and the dashboard. Rebuild and copy the plugin again after changing its source.
+
+In Codespaces, open the **Ports** tab, open port `4173`, and keep its visibility set to **Private**. Visit the forwarded URL and sign in. The page and its `/api/...` endpoints must both be served by `dashboard/server.mjs`; opening `dashboard/index.html` through a static preview will not provide the login API. Sessions expire after 12 hours and are held in an HttpOnly cookie. The Tokyo Night dashboard shows live Minecraft status, the current online player list (with a log-based fallback if the player plugin is unavailable), searchable recent server logs, and an authenticated command panel that runs commands with full server-console permissions; press **Tab** in the command field to complete common Minecraft and Paper command names. Completions do not include plugin-specific commands. Click an online player to view or update their stats and edit inventory or ender chest slots. Changing an item type creates a plain item; existing metadata is kept when only changing the amount of the same item. Status and logs refresh every five seconds.
+
+The dashboard cannot start the Minecraft server, but its console commands have full server-console permissions and can stop it. Keep its Codespaces port private and do not share the dashboard password, TOTP secret, or RCON password. Stop the dashboard with `Ctrl+C`.
 
 ---
 

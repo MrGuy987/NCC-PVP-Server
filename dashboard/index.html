@@ -3,20 +3,23 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="theme-color" content="#101310">
+	<meta name="theme-color" content="#1a1b26">
 	<title>Craftwatch | Server dashboard</title>
 	<style>
 		:root {
 			color-scheme: dark;
-			--bg: #101310;
-			--panel: #191d19;
-			--panel-raised: #202520;
-			--line: #303830;
-			--text: #f0f4ed;
-			--muted: #97a397;
-			--green: #a6ed74;
-			--green-dark: #24391d;
-			--red: #ff7777;
+			--bg: #1a1b26;
+			--panel: #24283b;
+			--panel-raised: #292e42;
+			--line: #3b4261;
+			--text: #c0caf5;
+			--muted: #9aa5ce;
+			--green: #9ece6a;
+			--green-dark: #2d3f35;
+			--red: #f7768e;
+			--blue: #7aa2f7;
+			--yellow: #e0af68;
+			--surface: #16161e;
 			--mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 			font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 			background: var(--bg);
@@ -24,69 +27,105 @@
 		}
 
 		* { box-sizing: border-box; }
-		body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 20% 0, #1a281d 0, var(--bg) 43rem); }
+		body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 20% 0, #24283b 0, var(--bg) 43rem); }
 		button, input { font: inherit; }
 		button { cursor: pointer; }
 		.shell { width: min(1160px, calc(100% - 40px)); margin: 0 auto; padding: 30px 0 44px; }
 		.topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
 		.brand { display: flex; align-items: center; gap: 12px; }
-		.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #121710; background: var(--green); font-size: 20px; font-weight: 900; }
+		.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #1a1b26; background: var(--blue); font-size: 20px; font-weight: 900; }
 		.brand-name { font-size: 16px; font-weight: 760; letter-spacing: .02em; }
 		.brand-caption { margin-top: 3px; color: var(--muted); font-size: 12px; }
-		.private-chip, .status-pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: #171b17; padding: 8px 12px; font-size: 12px; font-weight: 650; }
+		.private-chip, .status-pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: var(--panel); padding: 8px 12px; font-size: 12px; font-weight: 650; }
 		.private-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
 		.intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 34px 0 24px; }
-		.eyebrow { color: var(--green); text-transform: uppercase; letter-spacing: .15em; font-size: 10px; font-weight: 750; }
+		.eyebrow { color: var(--blue); text-transform: uppercase; letter-spacing: .15em; font-size: 10px; font-weight: 750; }
 		h1 { margin: 8px 0 0; font-size: clamp(25px, 4vw, 36px); letter-spacing: -.04em; }
 		.subtitle { margin: 9px 0 0; color: var(--muted); font-size: 14px; }
-		.status-pill { border-color: #40513c; color: var(--green); }
-		.status-pill.offline { border-color: #593b3b; color: var(--red); }
+		.status-pill { border-color: #3d5940; color: var(--green); }
+		.status-pill.offline { border-color: #5a3548; color: var(--red); }
 		.status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
 		.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-		.card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #1b201b, #171b17); }
+		.card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #24283b, #1f2335); }
 		.metric { min-height: 128px; padding: 19px 20px; }
 		.card-label { color: var(--muted); text-transform: uppercase; letter-spacing: .11em; font-size: 10px; font-weight: 740; }
 		.metric-value { margin-top: 15px; font-size: 30px; font-weight: 740; letter-spacing: -.04em; }
 		.metric-detail { margin-top: 5px; color: var(--muted); font-size: 12px; }
-		.content-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.4fr); gap: 14px; margin-top: 14px; }
+		.content-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
 		.section-card { min-height: 350px; overflow: hidden; }
 		.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
 		.section-title { margin: 0; font-size: 14px; font-weight: 720; }
 		.section-meta { color: var(--muted); font-size: 11px; }
 		.player-list { padding: 4px 18px 12px; }
-		.player-row { display: flex; align-items: center; gap: 12px; padding: 13px 2px; border-bottom: 1px solid #293029; }
+		.player-row { display: flex; width: 100%; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #343a55; color: var(--text); background: transparent; padding: 13px 2px; text-align: left; }
 		.player-row:last-child { border-bottom: 0; }
-		.avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: none; border: 1px solid #43563a; border-radius: 9px; color: var(--green); background: var(--green-dark); font-family: var(--mono); font-size: 13px; font-weight: 700; }
+		.player-row:hover, .player-row:focus-visible, .player-row.selected { outline: none; background: #292e42; }
+		.avatar { width: 34px; height: 34px; display: grid; place-items: center; flex: none; border: 1px solid #3d5940; border-radius: 9px; color: var(--green); background: var(--green-dark); font-family: var(--mono); font-size: 13px; font-weight: 700; }
 		.player-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 640; }
 		.player-state { margin-left: auto; color: var(--green); font-size: 11px; }
+		.player-details { border-top: 1px solid var(--line); padding: 16px 18px 18px; }
+		.player-details-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+		.player-details-title { margin: 0; font-size: 14px; }
+		.player-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
+		.player-stat { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 9px; }
+		.player-stat-label { color: var(--muted); font-size: 10px; }
+		.player-stat-value { margin-top: 4px; font: 12px var(--mono); }
+		.player-edit-form, .item-edit-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+		.edit-field { display: grid; flex: 1 1 100px; gap: 5px; color: var(--muted); font-size: 10px; }
+		.edit-field input, .edit-field select { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 7px; color: var(--text); background: var(--surface); padding: 8px; font-size: 11px; }
+		.edit-field input:focus, .edit-field select:focus { outline: 1px solid var(--blue); }
+		.save-button, .clear-button { min-height: 34px; border: 1px solid var(--line); border-radius: 7px; color: var(--text); background: var(--panel-raised); padding: 7px 10px; font-size: 11px; font-weight: 650; }
+		.save-button { border-color: var(--blue); color: #1a1b26; background: var(--blue); }
+		.clear-button { border-color: #5a3548; color: var(--red); }
+		.save-button:disabled, .clear-button:disabled { cursor: wait; opacity: .65; }
+		.inventory-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 9px; }
+		.inventory-head h4 { margin: 0; font-size: 12px; }
+		.inventory-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; }
+		.inventory-slot { min-height: 43px; border: 1px solid var(--line); border-radius: 7px; color: var(--text); background: var(--surface); padding: 6px; text-align: left; }
+		.inventory-slot:hover, .inventory-slot.selected { border-color: var(--blue); background: #292e42; }
+		.inventory-slot-name { display: block; overflow: hidden; color: var(--text); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+		.inventory-slot-meta { display: block; margin-top: 3px; color: var(--muted); font: 9px var(--mono); }
+		.item-edit-form { margin-top: 10px; }
+		.player-details-error { min-height: 16px; margin: 9px 0 0; color: var(--red); font-size: 11px; }
 		.empty { padding: 42px 20px; color: var(--muted); text-align: center; font-size: 13px; line-height: 1.65; }
-		.warning { margin: 0 18px 16px; padding: 10px 12px; border: 1px solid #64532a; border-radius: 9px; color: #e8c86d; background: #302b1c; font-size: 11px; line-height: 1.5; }
+		.warning { margin: 0 18px 16px; padding: 10px 12px; border: 1px solid #5b4b34; border-radius: 9px; color: var(--yellow); background: #292536; font-size: 11px; line-height: 1.5; }
 		.log-wrap { padding: 13px 16px; }
 		.log-controls { display: flex; align-items: center; gap: 7px; }
-		.log-search, .log-level { min-width: 0; border: 1px solid var(--line); border-radius: 7px; outline: none; color: var(--text); background: #101310; padding: 7px 9px; font-size: 11px; }
+		.log-search, .log-level { min-width: 0; border: 1px solid var(--line); border-radius: 7px; outline: none; color: var(--text); background: var(--surface); padding: 7px 9px; font-size: 11px; }
 		.log-search { width: 145px; }
 		.log-level { width: 105px; }
-		.log-search:focus, .log-level:focus { border-color: var(--green); }
-		.log-view { height: 275px; overflow: auto; margin: 0; color: #c0cbbd; font: 11px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+		.log-search:focus, .log-level:focus { border-color: var(--blue); }
+		.log-view { height: 275px; overflow: auto; margin: 0; color: var(--text); font: 11px/1.75 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 		.log-line { display: block; padding: 1px 0; }
 		.log-line.join { color: var(--green); }
 		.log-line.error { color: var(--red); }
-		.log-line.warn { color: #e8c86d; }
+		.log-line.warn { color: var(--yellow); }
 		.log-empty { color: var(--muted); }
+		.console-card { margin-top: 14px; overflow: hidden; }
+		.console-card .section-head { flex-wrap: wrap; padding: 15px 18px; }
+		.command-form { display: grid; gap: 8px; }
+		.command-form label { color: var(--muted); font-size: 12px; }
+		.command-row { display: flex; gap: 8px; }
+		.command-input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; outline: none; color: var(--text); background: var(--surface); padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
+		.command-input:focus { border-color: var(--blue); }
+		.command-button { border: 0; border-radius: 8px; color: #1a1b26; background: var(--blue); padding: 0 15px; font-size: 12px; font-weight: 750; }
+		.command-button:disabled { cursor: wait; opacity: .65; }
+		.command-output { min-height: 28px; max-height: 100px; overflow: auto; margin: 0 16px 10px; color: var(--muted); font: 11px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+		.command-form { padding: 12px 16px 16px; border-top: 1px solid var(--line); background: #1f2335; }
 		@media (max-width: 520px) {
 			.log-controls { flex-wrap: wrap; justify-content: flex-end; }
 			.log-search { width: min(145px, 100%); }
 		}
 		.footer { display: flex; justify-content: space-between; gap: 10px; padding: 18px 2px 0; color: var(--muted); font-size: 11px; }
 		.refresh-button, .logout-button { border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--panel-raised); padding: 8px 11px; font-size: 11px; font-weight: 650; }
-		.refresh-button:hover, .logout-button:hover { border-color: #52614f; }
+		.refresh-button:hover, .logout-button:hover { border-color: var(--blue); }
 		#login-panel { max-width: 430px; margin: 12vh auto 0; padding: 24px; }
 		#login-panel h1 { font-size: 25px; }
 		.login-copy { color: var(--muted); font-size: 13px; line-height: 1.6; }
 		.login-form { display: grid; gap: 9px; margin-top: 19px; }
-		.login-input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; outline: none; color: var(--text); background: #101310; padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
-		.login-input:focus { border-color: var(--green); }
-		.submit-button { border: 0; border-radius: 8px; color: #11160e; background: var(--green); padding: 0 15px; font-size: 12px; font-weight: 750; }
+		.login-input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; outline: none; color: var(--text); background: var(--surface); padding: 10px 12px; font-family: var(--mono); font-size: 12px; }
+		.login-input:focus { border-color: var(--blue); }
+		.submit-button { border: 0; border-radius: 8px; color: #1a1b26; background: var(--blue); padding: 0 15px; font-size: 12px; font-weight: 750; }
 		.login-error { min-height: 18px; margin: 10px 0 0; color: var(--red); font-size: 12px; }
 		.hidden { display: none !important; }
 		@media (max-width: 760px) {
@@ -95,6 +134,7 @@
 			.metric-value { margin-top: 9px; }
 			.content-grid { grid-template-columns: 1fr; }
 			.section-card { min-height: 0; }
+			.player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 			.intro { align-items: flex-start; flex-direction: column; }
 			.footer { flex-direction: column; }
 		}
@@ -137,7 +177,7 @@
 			<div>
 				<div class="eyebrow">Server overview</div>
 				<h1>Your world, at a glance.</h1>
-				<p class="subtitle">Live status, players, and recent server activity.</p>
+				<p class="subtitle">Live status, players, server activity, and commands.</p>
 			</div>
 			<div id="server-pill" class="status-pill offline" role="status">Checking server</div>
 		</section>
@@ -163,31 +203,83 @@
 		<section class="content-grid">
 			<article class="card section-card">
 				<header class="section-head">
-					<div><h2 class="section-title">Online players</h2><div class="section-meta">Live join and leave events</div></div>
+					<div><h2 class="section-title">Online players</h2><div class="section-meta">Select a player to view or edit their data</div></div>
 					<div id="known-player-count" class="section-meta">—</div>
 				</header>
 				<div id="player-list" class="player-list"><div class="empty">Waiting for player data…</div></div>
 				<div id="player-warning" class="warning hidden"></div>
-			</article>
-			<article class="card section-card">
-				<header class="section-head">
-					<div><h2 class="section-title">Recent console output</h2><div id="log-meta" class="section-meta">Latest lines from Paper</div></div>
-					<div class="log-controls">
-						<input id="log-search" class="log-search" type="search" placeholder="Search logs" aria-label="Search recent server logs">
-						<select id="log-level" class="log-level" aria-label="Filter logs by type">
-							<option value="all">All types</option>
-							<option value="error">Errors</option>
-							<option value="warn">Warnings</option>
-							<option value="join">Player joins</option>
-						</select>
-						<button id="refresh-button" class="refresh-button" type="button">Refresh</button>
+				<section id="player-details" class="player-details hidden" aria-labelledby="player-details-title">
+					<header class="player-details-head">
+						<h3 id="player-details-title" class="player-details-title">Player details</h3>
+						<button id="close-player-details" class="logout-button" type="button">Close</button>
+					</header>
+					<div id="player-stats-summary" class="player-stats"></div>
+					<form id="player-stats-form" class="player-edit-form">
+						<label class="edit-field">Health
+							<input id="player-health" type="number" min="0" step="0.5" required>
+						</label>
+						<label class="edit-field">Food level
+							<input id="player-food" type="number" min="0" max="20" step="1" required>
+						</label>
+						<label class="edit-field">Saturation
+							<input id="player-saturation" type="number" min="0" max="20" step="0.5" required>
+						</label>
+						<button id="save-player-stats" class="save-button" type="submit">Save stats</button>
+					</form>
+					<div class="inventory-head">
+						<h4>Inventory and ender chest</h4>
+						<label class="edit-field">Container
+							<select id="inventory-container">
+								<option value="inventory">Inventory</option>
+								<option value="enderChest">Ender chest</option>
+							</select>
+						</label>
 					</div>
-				</header>
-				<div class="log-wrap"><pre id="log-view" class="log-view" aria-live="polite"><span class="log-empty">Waiting for server logs…</span></pre></div>
+					<div id="inventory-slots" class="inventory-slots" aria-label="Player item slots"></div>
+					<form id="item-edit-form" class="item-edit-form">
+						<label class="edit-field">Slot
+							<select id="item-slot"></select>
+						</label>
+						<label class="edit-field">Item ID
+							<input id="item-material" type="text" maxlength="128" placeholder="minecraft:diamond" autocomplete="off">
+						</label>
+						<label class="edit-field">Amount
+							<input id="item-amount" type="number" min="1" max="64" step="1" value="1" required>
+						</label>
+						<button id="save-player-item" class="save-button" type="submit">Set item</button>
+						<button id="clear-player-item" class="clear-button" type="button">Clear slot</button>
+					</form>
+					<p id="player-details-error" class="player-details-error" role="status"></p>
+				</section>
 			</article>
 		</section>
+		<article class="card console-card">
+			<header class="section-head">
+				<div><h2 class="section-title">Server console</h2><div id="log-meta" class="section-meta">Latest lines from Paper · newest at bottom</div></div>
+				<div class="log-controls">
+					<input id="log-search" class="log-search" type="search" placeholder="Search logs" aria-label="Search recent server logs">
+					<select id="log-level" class="log-level" aria-label="Filter logs by type">
+						<option value="all">All types</option>
+						<option value="error">Errors</option>
+						<option value="warn">Warnings</option>
+						<option value="join">Player joins</option>
+					</select>
+					<button id="refresh-button" class="refresh-button" type="button">Refresh</button>
+				</div>
+			</header>
+			<div class="log-wrap"><pre id="log-view" class="log-view" aria-live="polite"><span class="log-empty">Waiting for server logs…</span></pre></div>
+			<pre id="command-output" class="command-output" role="log" aria-live="polite"></pre>
+			<form id="command-form" class="command-form">
+				<label for="command-input">Minecraft command</label>
+				<div class="command-row">
+					<input id="command-input" class="command-input" type="text" maxlength="1024" autocomplete="off" placeholder="e.g. list or say Hello" required>
+					<button id="command-button" class="command-button" type="submit">Run command</button>
+				</div>
+				<div class="section-meta">Press Tab to complete common Minecraft and Paper commands.</div>
+			</form>
+		</article>
 		<footer class="footer">
-			<span>Read-only dashboard · no server commands are sent</span>
+			<span>Private dashboard · commands run with server-console permissions</span>
 			<span id="last-updated">Waiting for first update</span>
 		</footer>
 	</main>
@@ -203,23 +295,41 @@
 		let refreshTimer;
 		let currentLogs = [];
 		let currentLogsTruncated = false;
+		let tabCompletion = null;
+		let selectedPlayerName = null;
+		let selectedPlayerData = null;
+		let selectedSlot = 0;
+		let playerRequestId = 0;
+		let latestPlayerResult = null;
 
 		function showLogin(message = "") {
 			clearInterval(refreshTimer);
 			dashboard.classList.add("hidden");
 			loginPanel.classList.remove("hidden");
 			loginError.textContent = message;
-			passwordInput.value = "";
+			selectedPlayerName = null;
+			selectedPlayerData = null;
+			document.querySelector("#player-details").classList.add("hidden");
+			passwordInput.value = "password";
 			codeInput.value = "";
 			passwordInput.focus();
 		}
 
-		async function api(path) {
+		async function readJsonResponse(response, path) {
+			const contentType = response.headers.get("content-type") || "";
+			if (!contentType.toLowerCase().includes("application/json")) {
+				throw new Error(`Expected JSON from ${path}, but received ${contentType || "an unknown content type"} (HTTP ${response.status}). Make sure the dashboard is served by dashboard/server.mjs, not a static preview.`);
+			}
+			return response.json();
+		}
+
+		async function api(path, options = {}) {
 			const response = await fetch(path, {
 				credentials: "same-origin",
-				cache: "no-store"
+				cache: "no-store",
+				...options
 			});
-			const body = await response.json();
+			const body = await readJsonResponse(response, path);
 			if (!response.ok) {
 				const error = new Error(body.error || `Request failed (${response.status})`);
 				error.status = response.status;
@@ -236,7 +346,7 @@
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ password: passwordInput.value, code: codeInput.value })
 			});
-			const body = await response.json();
+			const body = await readJsonResponse(response, "/api/auth/login");
 			if (!response.ok) throw new Error(body.error || `Sign-in failed (${response.status})`);
 		}
 
@@ -265,6 +375,7 @@
 		function drawPlayers(result) {
 			const list = document.querySelector("#player-list");
 			const warning = document.querySelector("#player-warning");
+			latestPlayerResult = result;
 			document.querySelector("#known-player-count").textContent = `${result.players.length} known`;
 			list.replaceChildren();
 			if (result.players.length === 0) {
@@ -274,8 +385,13 @@
 				list.append(empty);
 			} else {
 				for (const name of result.players) {
-					const row = document.createElement("div");
+					const row = document.createElement("button");
 					row.className = "player-row";
+					row.type = "button";
+					row.classList.toggle("selected", name === selectedPlayerName);
+					row.setAttribute("aria-pressed", String(name === selectedPlayerName));
+					row.setAttribute("aria-label", `View ${name}'s player data`);
+					row.addEventListener("click", () => void loadPlayerData(name));
 					const avatar = document.createElement("div");
 					avatar.className = "avatar";
 					avatar.setAttribute("aria-hidden", "true");
@@ -290,9 +406,151 @@
 					list.append(row);
 				}
 			}
-			warning.classList.toggle("hidden", result.complete);
-			if (!result.complete) {
+			warning.classList.toggle("hidden", result.controlError === undefined && result.complete);
+			if (result.controlError !== undefined) {
+				warning.textContent = `Live player data is unavailable: ${result.controlError}`;
+			} else if (!result.complete) {
 				warning.textContent = "Player names are based on the current Paper log. The log is missing the current startup marker or has been truncated, so this list may be incomplete.";
+			}
+		}
+
+		function renderInventory() {
+			if (!selectedPlayerData) return;
+			const containerName = document.querySelector("#inventory-container").value;
+			const items = selectedPlayerData[containerName];
+			const slots = document.querySelector("#inventory-slots");
+			const slotSelect = document.querySelector("#item-slot");
+			slots.replaceChildren();
+			slotSelect.replaceChildren();
+			for (const item of items) {
+				const name = item.amount === 0
+					? "Empty"
+					: item.material.replace(/^minecraft:/, "").replaceAll("_", " ");
+				const option = document.createElement("option");
+				option.value = String(item.slot);
+				option.textContent = `Slot ${item.slot}`;
+				slotSelect.append(option);
+
+				const button = document.createElement("button");
+				button.type = "button";
+				button.className = "inventory-slot";
+				button.classList.toggle("selected", item.slot === selectedSlot);
+				button.setAttribute("aria-label", `${containerName === "inventory" ? "Inventory" : "Ender chest"} slot ${item.slot}: ${name}${item.amount > 0 ? ` x${item.amount}` : ""}`);
+				const itemName = document.createElement("span");
+				itemName.className = "inventory-slot-name";
+				itemName.textContent = name;
+				const itemMeta = document.createElement("span");
+				itemMeta.className = "inventory-slot-meta";
+				itemMeta.textContent = `Slot ${item.slot}${item.amount > 0 ? ` · x${item.amount}` : ""}`;
+				button.append(itemName, itemMeta);
+				button.addEventListener("click", () => {
+					selectedSlot = item.slot;
+					slotSelect.value = String(item.slot);
+					syncItemEditor();
+					renderInventory();
+				});
+				slots.append(button);
+			}
+			if (!items.some(item => item.slot === selectedSlot)) selectedSlot = items[0]?.slot ?? 0;
+			slotSelect.value = String(selectedSlot);
+			syncItemEditor();
+		}
+
+		function syncItemEditor() {
+			if (!selectedPlayerData) return;
+			const items = selectedPlayerData[document.querySelector("#inventory-container").value];
+			const item = items.find(candidate => candidate.slot === selectedSlot);
+			document.querySelector("#item-material").value = item && item.amount > 0 && !item.material.endsWith(":air")
+				? item.material
+				: "";
+			document.querySelector("#item-amount").value = String(item?.amount > 0 ? item.amount : 1);
+		}
+
+		function drawPlayerDetails(player) {
+			selectedPlayerData = player;
+			setPlayerEditorEnabled(true);
+			document.querySelector("#player-details-title").textContent = `${player.name} · Player data`;
+			document.querySelector("#player-health").max = String(player.maxHealth);
+			document.querySelector("#player-health").value = String(player.health);
+			document.querySelector("#player-food").value = String(player.foodLevel);
+			document.querySelector("#player-saturation").value = String(player.saturation);
+			const summary = document.querySelector("#player-stats-summary");
+			summary.replaceChildren();
+			for (const [label, value] of [
+				["Health", `${player.health} / ${player.maxHealth}`],
+				["Food", `${player.foodLevel} / 20`],
+				["Saturation", `${player.saturation} / 20`],
+				["UUID", player.uuid]
+			]) {
+				const stat = document.createElement("div");
+				stat.className = "player-stat";
+				const statLabel = document.createElement("div");
+				statLabel.className = "player-stat-label";
+				statLabel.textContent = label;
+				const statValue = document.createElement("div");
+				statValue.className = "player-stat-value";
+				statValue.textContent = value;
+				stat.append(statLabel, statValue);
+				summary.append(stat);
+			}
+			renderInventory();
+		}
+
+		function setPlayerEditorEnabled(enabled) {
+			for (const control of document.querySelectorAll("#player-stats-form input, #player-stats-form button, #item-edit-form input, #item-edit-form button, #inventory-container, #item-slot, #inventory-slots button")) {
+				control.disabled = !enabled;
+			}
+		}
+
+		async function loadPlayerData(name) {
+			selectedPlayerName = name;
+			selectedPlayerData = null;
+			selectedSlot = 0;
+			setPlayerEditorEnabled(false);
+			document.querySelector("#player-stats-summary").replaceChildren();
+			document.querySelector("#inventory-slots").replaceChildren();
+			document.querySelector("#inventory-container").value = "inventory";
+			const requestId = ++playerRequestId;
+			const details = document.querySelector("#player-details");
+			details.classList.remove("hidden");
+			document.querySelector("#player-details-title").textContent = `${name} · Player data`;
+			document.querySelector("#player-details-error").textContent = "Loading player data…";
+			if (latestPlayerResult) drawPlayers(latestPlayerResult);
+			try {
+				const player = await api(`/api/player-control/${encodeURIComponent(name)}`);
+				if (requestId !== playerRequestId) return;
+				drawPlayerDetails(player);
+				document.querySelector("#player-details-error").textContent = "";
+			} catch (error) {
+				if (requestId !== playerRequestId) return;
+				document.querySelector("#player-details-error").textContent = error.message;
+				if (error.status === 401) showLogin("Your session expired. Sign in again.");
+			}
+		}
+
+		async function updatePlayerData(button, path, method, body) {
+			const playerName = selectedPlayerName;
+			const requestId = playerRequestId;
+			button.disabled = true;
+			const message = document.querySelector("#player-details-error");
+			message.textContent = "Saving player data…";
+			try {
+				const player = await api(`/api/player-control/${encodeURIComponent(playerName)}/${path}`, {
+					method,
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body)
+				});
+				if (requestId !== playerRequestId || playerName !== selectedPlayerName) return;
+				drawPlayerDetails(player);
+				message.textContent = "Player data updated.";
+			} catch (error) {
+				if (requestId !== playerRequestId || playerName !== selectedPlayerName) return;
+				message.textContent = error.message;
+				if (error.status === 401) showLogin("Your session expired. Sign in again.");
+			} finally {
+				if (requestId === playerRequestId && playerName === selectedPlayerName) {
+					setPlayerEditorEnabled(Boolean(selectedPlayerData));
+				}
 			}
 		}
 
@@ -341,7 +599,14 @@
 				api("/api/players"),
 				api("/api/logs?limit=100")
 			]);
-			const [status, players, logs] = results;
+			const [status, logPlayers, logs] = results;
+			let players = logPlayers;
+			try {
+				const online = await api("/api/player-control");
+				players = { ...logPlayers, players: online.players, complete: true };
+			} catch (error) {
+				players = { ...logPlayers, controlError: error.message };
+			}
 			const pill = document.querySelector("#server-pill");
 			pill.classList.toggle("offline", !status.online);
 			pill.textContent = status.online ? "Server online" : "Server offline";
@@ -386,6 +651,103 @@
 				if (error.status === 401) showLogin("Your session expired. Sign in again.");
 				else document.querySelector("#connection-detail").textContent = error.message;
 			});
+		});
+		document.querySelector("#close-player-details").addEventListener("click", () => {
+			playerRequestId++;
+			selectedPlayerName = null;
+			selectedPlayerData = null;
+			setPlayerEditorEnabled(false);
+			document.querySelector("#player-details").classList.add("hidden");
+			if (latestPlayerResult) drawPlayers(latestPlayerResult);
+		});
+		document.querySelector("#inventory-container").addEventListener("change", () => {
+			selectedSlot = 0;
+			renderInventory();
+		});
+		document.querySelector("#item-slot").addEventListener("change", event => {
+			selectedSlot = Number(event.currentTarget.value);
+			syncItemEditor();
+			renderInventory();
+		});
+		document.querySelector("#player-stats-form").addEventListener("submit", event => {
+			event.preventDefault();
+			void updatePlayerData(document.querySelector("#save-player-stats"), "stats", "PATCH", {
+				health: Number(document.querySelector("#player-health").value),
+				foodLevel: Number(document.querySelector("#player-food").value),
+				saturation: Number(document.querySelector("#player-saturation").value)
+			});
+		});
+		document.querySelector("#item-edit-form").addEventListener("submit", event => {
+			event.preventDefault();
+			void updatePlayerData(document.querySelector("#save-player-item"), "items", "PUT", {
+				container: document.querySelector("#inventory-container").value,
+				slot: Number(document.querySelector("#item-slot").value),
+				material: document.querySelector("#item-material").value.trim(),
+				amount: Number(document.querySelector("#item-amount").value)
+			});
+		});
+		document.querySelector("#clear-player-item").addEventListener("click", event => {
+			void updatePlayerData(event.currentTarget, "items", "PUT", {
+				container: document.querySelector("#inventory-container").value,
+				slot: Number(document.querySelector("#item-slot").value),
+				material: "minecraft:air",
+				amount: 0
+			});
+		});
+		document.querySelector("#command-form").addEventListener("submit", async event => {
+			event.preventDefault();
+			const input = document.querySelector("#command-input");
+			const button = document.querySelector("#command-button");
+			const output = document.querySelector("#command-output");
+			tabCompletion = null;
+			button.disabled = true;
+			output.textContent = "Sending command…";
+			try {
+				const result = await api("/api/command", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ command: input.value })
+				});
+				output.textContent = result.output || "Command sent. No output was returned.";
+				input.value = "";
+			} catch (error) {
+				if (error.status === 401) showLogin("Your session expired. Sign in again.");
+				output.textContent = `Command failed: ${error.message}`;
+			} finally {
+				button.disabled = false;
+			}
+		});
+		const commandInput = document.querySelector("#command-input");
+		commandInput.addEventListener("input", () => {
+			tabCompletion = null;
+		});
+		commandInput.addEventListener("keydown", async event => {
+			if (event.key !== "Tab") return;
+			event.preventDefault();
+			const currentValue = commandInput.value;
+			if (tabCompletion?.value === currentValue) {
+				const direction = event.shiftKey ? -1 : 1;
+				tabCompletion.index = (tabCompletion.index + direction + tabCompletion.suggestions.length) % tabCompletion.suggestions.length;
+			} else {
+				const match = currentValue.match(/^(\/?)([^/\s]*)$/);
+				if (!match) return;
+				try {
+					const result = await api(`/api/commands/suggest?prefix=${encodeURIComponent(match[2])}`);
+					if (result.suggestions.length === 0) return;
+					tabCompletion = {
+						slash: match[1],
+						suggestions: result.suggestions,
+						index: event.shiftKey ? result.suggestions.length - 1 : 0
+					};
+				} catch (error) {
+					if (error.status === 401) showLogin("Your session expired. Sign in again.");
+					else document.querySelector("#command-output").textContent = `Command suggestions failed: ${error.message}`;
+					return;
+				}
+			}
+			const { slash, suggestions, index } = tabCompletion;
+			commandInput.value = `${slash}${suggestions[index]}`;
+			tabCompletion.value = commandInput.value;
 		});
 		document.querySelector("#log-search").addEventListener("input", filterLogs);
 		document.querySelector("#log-level").addEventListener("change", filterLogs);
