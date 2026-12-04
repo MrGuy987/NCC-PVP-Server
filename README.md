@@ -4,26 +4,26 @@
 
 
 ### How to Start the Servers
-Run each of the following commands in a **separate terminal**:
+From the repository root, run each of the following commands in a **separate terminal**:
 
 * **Main Server:**
   ```bash
-  cd /workspaces/eaglercraft-26.2/server && java --add-modules=jdk.httpserver -Xms1G -Xmx2G -jar paper.jar nogui
+  cd server && java --add-modules=jdk.httpserver -Xms1G -Xmx2G -jar paper.jar nogui
   ```
 * **Limbo Server:**
   ```bash
-  cd /workspaces/eaglercraft-26.2/limbo && java -Xms768M -Xmx1536M -jar paper.jar nogui
+  cd limbo && java -Xms768M -Xmx1536M -jar paper.jar nogui
   ```
 * **Velocity Proxy:**
   ```bash
-  cd /workspaces/eaglercraft-26.2/velocity && java -Xms512M -Xmx1G -jar velocity.jar
+  cd velocity && java -Xms512M -Xmx1G -jar velocity.jar
   ```
 
 ### How to View the Server Console
 To monitor all server logs and console outputs in real time, run this command:
 
 ```bash
-cd /workspaces/eaglercraft-26.2 && tail -F velocity/logs/latest.log server/logs/latest.log limbo/logs/latest.log
+tail -F velocity/logs/latest.log server/logs/latest.log limbo/logs/latest.log
 ```
 
 
